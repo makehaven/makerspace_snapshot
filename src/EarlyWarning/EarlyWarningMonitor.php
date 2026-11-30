@@ -169,6 +169,17 @@ class EarlyWarningMonitor {
       'normal' => 'normally 0',
       'means' => 'emails were never delivered; several in a row means the mail transport is down.',
     ],
+    // 2026-11-29: a meetup's door-code email named no room, the guest got a
+    // list of all three, guessed the patio and left. event_access_unifi logs
+    // one "No room on file" line a day for each event in the next two weeks
+    // that has door passes out and no room, from its reservation or its
+    // CiviCRM location.
+    'events_without_room' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Upcoming classes or meetups whose door-code email cannot name a room',
+      'normal' => 'always 0',
+      'means' => 'registrants get a list of every room and have to guess. Reserve the room on the event, or name it in the event location. Which events: Recent log messages of type event_access_unifi, or drush event-access:rooms.',
+    ],
     'quiz_completions_7d' => [
       'op' => 'below', 'value' => 5,
       'title' => 'Quiz completions',
@@ -430,6 +441,8 @@ class EarlyWarningMonitor {
       'door_events_24h' => ['requires' => 'access_control_log_field_data', 'sql' => "SELECT COUNT(*) FROM access_control_log_field_data WHERE created >= UNIX_TIMESTAMP() - 86400"],
       'reminder_job_hours_since' => ['requires' => 'civicrm_job', 'sql' => "SELECT TIMESTAMPDIFF(HOUR, MAX(last_run), NOW()) FROM civicrm_job WHERE api_action = 'send_reminder'"],
       'mail_giveups_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'makerspace_mail_retry' AND message LIKE 'Giving up%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
+      // One line per event per day; 26 hours so a late cron run still counts.
+      'events_without_room' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT variables) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'No room on file%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
       'digest_days_since' => ['requires' => 'civicrm_mailing', 'sql' => "SELECT DATEDIFF(NOW(), MAX(created_date)) FROM civicrm_mailing WHERE name LIKE 'MakeHaven Weekly Digest%'"],
       'quiz_completions_7d' => ['requires' => 'quiz_result', 'sql' => "SELECT COUNT(*) FROM quiz_result WHERE is_invalid = 0 AND time_end >= UNIX_TIMESTAMP() - 7*86400"],
       'badge_requests_7d' => ['sql' => "SELECT COUNT(*) FROM node_field_data WHERE type = 'badge_request' AND created >= UNIX_TIMESTAMP() - 7*86400"],

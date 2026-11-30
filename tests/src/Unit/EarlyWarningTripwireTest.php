@@ -31,6 +31,7 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     'door_events_24h' => 208,
     'reminder_job_hours_since' => 0,
     'mail_giveups_24h' => 0,
+    'events_without_room' => 0,
     'quiz_completions_7d' => 165,
     'watchdog_peak_hour_24h' => 388,
     'civicrm_custom_fields_missing_column' => 0,
@@ -54,6 +55,9 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     $this->assertArrayHasKey('door_events_24h', EarlyWarningMonitor::evaluate(['door_events_24h' => 19.0] + self::NORMAL));
     $this->assertSame([], EarlyWarningMonitor::evaluate(['mail_giveups_24h' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('mail_giveups_24h', EarlyWarningMonitor::evaluate(['mail_giveups_24h' => 1.0] + self::NORMAL));
+    // One event whose door-code email cannot name a room is already one too many.
+    $this->assertSame([], EarlyWarningMonitor::evaluate(['events_without_room' => 0.0] + self::NORMAL));
+    $this->assertArrayHasKey('events_without_room', EarlyWarningMonitor::evaluate(['events_without_room' => 1.0] + self::NORMAL));
   }
 
   /**
