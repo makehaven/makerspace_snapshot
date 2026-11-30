@@ -32,6 +32,7 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     'reminder_job_hours_since' => 0,
     'mail_giveups_24h' => 0,
     'events_without_room' => 0,
+    'lending_fee_blocked_over_7d' => 0,
     'quiz_completions_7d' => 165,
     'watchdog_peak_hour_24h' => 388,
     'civicrm_custom_fields_missing_column' => 0,
@@ -58,6 +59,9 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     // One event whose door-code email cannot name a room is already one too many.
     $this->assertSame([], EarlyWarningMonitor::evaluate(['events_without_room' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('events_without_room', EarlyWarningMonitor::evaluate(['events_without_room' => 1.0] + self::NORMAL));
+    // Live on 2026-11-30: five members blocked by a fee nothing was collecting.
+    $this->assertSame([], EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 0.0] + self::NORMAL));
+    $this->assertArrayHasKey('lending_fee_blocked_over_7d', EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 5.0] + self::NORMAL));
   }
 
   /**

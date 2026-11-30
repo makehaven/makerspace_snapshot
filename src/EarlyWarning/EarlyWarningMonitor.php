@@ -180,6 +180,17 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'registrants get a list of every room and have to guess. Reserve the room on the event, or name it in the event location. Which events: Recent log messages of type event_access_unifi, or drush event-access:rooms.',
     ],
+    // 2026-11-30: a member asked how to pay a $5 late fee and could not. The
+    // card had been declined, the fee was held for good, and the member was
+    // blocked from borrowing with nowhere to pay. Five members were, the
+    // oldest since July. lending_library logs one "Fee block over 7 days"
+    // line a day for each member who has owed a fee for more than a week.
+    'lending_fee_blocked_over_7d' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Members blocked from borrowing by a lending fee unpaid for over a week',
+      'normal' => 'always 0',
+      'means' => 'the card charge is not collecting it (declined, no card, held, or the tool never came back) and the member cannot borrow. Library Console, Queued for Monday\'s Card Charge, shows who and why: release the hold, mark it paid, waive it, or ask for the tool back.',
+    ],
     'quiz_completions_7d' => [
       'op' => 'below', 'value' => 5,
       'title' => 'Quiz completions',
@@ -443,6 +454,12 @@ class EarlyWarningMonitor {
       'mail_giveups_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'makerspace_mail_retry' AND message LIKE 'Giving up%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per event per day; 26 hours so a late cron run still counts.
       'events_without_room' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT variables) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'No room on file%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
+      // One line per member per day; 26 hours so a late cron run still
+      // counts. Counted by member (the uid, which sits between "@uid" and
+      // "@amount" in the serialized variables), not by line: the amount owed
+      // can change between two days' lines. No semicolon may appear in the
+      // query text; Drupal refuses one.
+      'lending_fee_blocked_over_7d' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT SUBSTRING_INDEX(SUBSTRING_INDEX(variables, '\"@uid\"', -1), '\"@amount\"', 1)) FROM watchdog WHERE type = 'lending_library' AND message LIKE 'Fee block over 7 days%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
       'digest_days_since' => ['requires' => 'civicrm_mailing', 'sql' => "SELECT DATEDIFF(NOW(), MAX(created_date)) FROM civicrm_mailing WHERE name LIKE 'MakeHaven Weekly Digest%'"],
       'quiz_completions_7d' => ['requires' => 'quiz_result', 'sql' => "SELECT COUNT(*) FROM quiz_result WHERE is_invalid = 0 AND time_end >= UNIX_TIMESTAMP() - 7*86400"],
       'badge_requests_7d' => ['sql' => "SELECT COUNT(*) FROM node_field_data WHERE type = 'badge_request' AND created >= UNIX_TIMESTAMP() - 7*86400"],
