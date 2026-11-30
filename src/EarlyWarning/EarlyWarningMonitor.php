@@ -180,6 +180,18 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'registrants get a list of every room and have to guess. Reserve the room on the event, or name it in the event location. Which events: Recent log messages of type event_access_unifi, or drush event-access:rooms.',
     ],
+    // 2026-11-30: stained glass students typed their emailed door code and
+    // were refused, then rang the bell. Passes moved on to a class's next
+    // session had lost their PIN on the UniFi console (23 passes, three
+    // classes). event_access_unifi checks hourly that every pass opening in
+    // the next two days still has its PIN, puts the emailed code back, and
+    // logs one "Door code missing on the console" line per pass it finds.
+    'door_codes_missing_24h' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Class door codes found missing on the UniFi console in 24 h',
+      'normal' => 'always 0',
+      'means' => 'an emailed door code was not on the console and would have been refused at the front door. The hourly check puts it back; repeats mean something keeps removing codes. Which passes: Recent log messages of type event_access_unifi.',
+    ],
     // 2026-11-30: a member asked how to pay a $5 late fee and could not. The
     // card had been declined, the fee was held for good, and the member was
     // blocked from borrowing with nowhere to pay. Five members were, the
@@ -470,6 +482,7 @@ class EarlyWarningMonitor {
       'mail_giveups_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'makerspace_mail_retry' AND message LIKE 'Giving up%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per event per day; 26 hours so a late cron run still counts.
       'events_without_room' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT variables) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'No room on file%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
+      'door_codes_missing_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'Door code missing on the console%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per member per day; 26 hours so a late cron run still
       // counts. Counted by member (the uid, which sits between "@uid" and
       // "@amount" in the serialized variables), not by line: the amount owed
