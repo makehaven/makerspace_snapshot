@@ -191,6 +191,22 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'the card charge is not collecting it (declined, no card, held, or the tool never came back) and the member cannot borrow. Library Console, Queued for Monday\'s Card Charge, shows who and why: release the hold, mark it paid, waive it, or ask for the tool back.',
     ],
+    // 2026-11-30: a zone page listed thirteen tools that had left years ago
+    // ("Jig Saw (gone)"), while the replacement tools were never added to it.
+    // Tool pages now hide Gone tools, so these two catch the zone lists
+    // drifting away from the shop floor.
+    'zones_listing_gone_tools' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Rooms or zones still listing tools marked Gone',
+      'normal' => 'always 0',
+      'means' => 'a tool left but its room or zone still lists it. Members no longer see it, but the zone list is out of date. Edit the zone (/rooms/zones) and remove it from Set.',
+    ],
+    'new_tools_without_zone_30d' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Tool pages added in the last 30 days that no room or zone lists',
+      'normal' => 'always 0',
+      'means' => 'a new tool page says nothing about where the tool is, and room bookings will not block it. Add it to its zone\'s Set (/rooms/zones); use Location for the exact spot.',
+    ],
     'quiz_completions_7d' => [
       'op' => 'below', 'value' => 5,
       'title' => 'Quiz completions',
@@ -460,6 +476,12 @@ class EarlyWarningMonitor {
       // can change between two days' lines. No semicolon may appear in the
       // query text; Drupal refuses one.
       'lending_fee_blocked_over_7d' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT SUBSTRING_INDEX(SUBSTRING_INDEX(variables, '\"@uid\"', -1), '\"@amount\"', 1)) FROM watchdog WHERE type = 'lending_library' AND message LIKE 'Fee block over 7 days%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
+      // A Gone tool (or an unpublished one) still in the Set of a live room or
+      // zone; counted per link.
+      'zones_listing_gone_tools' => ['sql' => "SELECT COUNT(*) FROM node__field_item_set s JOIN node_field_data p ON p.nid = s.entity_id AND p.status = 1 JOIN node__field_item_category pc ON pc.entity_id = p.nid AND pc.deleted = 0 JOIN taxonomy_term_field_data pct ON pct.tid = pc.field_item_category_target_id AND pct.vid = 'item_category' AND pct.name IN ('Zone','Room') LEFT JOIN node__field_item_status ps ON ps.entity_id = p.nid AND ps.deleted = 0 LEFT JOIN taxonomy_term_field_data pst ON pst.tid = ps.field_item_status_target_id JOIN node_field_data c ON c.nid = s.field_item_set_target_id LEFT JOIN node__field_item_status cs ON cs.entity_id = c.nid AND cs.deleted = 0 LEFT JOIN taxonomy_term_field_data cst ON cst.tid = cs.field_item_status_target_id WHERE s.deleted = 0 AND IFNULL(pst.name, '') <> 'Gone' AND (c.status = 0 OR cst.name = 'Gone')"],
+      // Rooms, zones, machine units (listed by their tool) and software have
+      // no place of their own.
+      'new_tools_without_zone_30d' => ['sql' => "SELECT COUNT(*) FROM node_field_data n LEFT JOIN node__field_item_status st ON st.entity_id = n.nid AND st.deleted = 0 LEFT JOIN taxonomy_term_field_data stt ON stt.tid = st.field_item_status_target_id LEFT JOIN node__field_item_category c ON c.entity_id = n.nid AND c.deleted = 0 LEFT JOIN taxonomy_term_field_data ct ON ct.tid = c.field_item_category_target_id WHERE n.type = 'item' AND n.status = 1 AND n.created >= UNIX_TIMESTAMP() - 30*86400 AND IFNULL(stt.name, '') <> 'Gone' AND IFNULL(ct.name, '') NOT IN ('Zone', 'Room', 'Machine Unit', 'Software') AND NOT EXISTS (SELECT 1 FROM node__field_item_set s WHERE s.field_item_set_target_id = n.nid AND s.deleted = 0)"],
       'digest_days_since' => ['requires' => 'civicrm_mailing', 'sql' => "SELECT DATEDIFF(NOW(), MAX(created_date)) FROM civicrm_mailing WHERE name LIKE 'MakeHaven Weekly Digest%'"],
       'quiz_completions_7d' => ['requires' => 'quiz_result', 'sql' => "SELECT COUNT(*) FROM quiz_result WHERE is_invalid = 0 AND time_end >= UNIX_TIMESTAMP() - 7*86400"],
       'badge_requests_7d' => ['sql' => "SELECT COUNT(*) FROM node_field_data WHERE type = 'badge_request' AND created >= UNIX_TIMESTAMP() - 7*86400"],

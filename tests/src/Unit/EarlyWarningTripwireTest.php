@@ -33,6 +33,8 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     'mail_giveups_24h' => 0,
     'events_without_room' => 0,
     'lending_fee_blocked_over_7d' => 0,
+    'zones_listing_gone_tools' => 0,
+    'new_tools_without_zone_30d' => 0,
     'quiz_completions_7d' => 165,
     'watchdog_peak_hour_24h' => 388,
     'civicrm_custom_fields_missing_column' => 0,
@@ -62,6 +64,10 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     // Live on 2026-11-30: five members blocked by a fee nothing was collecting.
     $this->assertSame([], EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('lending_fee_blocked_over_7d', EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 5.0] + self::NORMAL));
+    // One zone link to a Gone tool, or one new tool no zone lists, is a trip.
+    $this->assertSame([], EarlyWarningMonitor::evaluate(['zones_listing_gone_tools' => 0.0, 'new_tools_without_zone_30d' => 0.0] + self::NORMAL));
+    $this->assertArrayHasKey('zones_listing_gone_tools', EarlyWarningMonitor::evaluate(['zones_listing_gone_tools' => 23.0] + self::NORMAL));
+    $this->assertArrayHasKey('new_tools_without_zone_30d', EarlyWarningMonitor::evaluate(['new_tools_without_zone_30d' => 1.0] + self::NORMAL));
   }
 
   /**
