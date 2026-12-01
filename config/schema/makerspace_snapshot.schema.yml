@@ -18,7 +18,7 @@ makerspace_snapshot.settings:
       label: 'Early warning Slack channel ID (default #infrastructure)'
     early_warning_mention_group:
       type: string
-      label: 'Slack user group mentioned when a tripwire first trips (default @staff)'
+      label: 'Slack user (U…) or user group (S…) mentioned when a tripwire first trips (default JR)'
 
 makerspace_snapshot.org_metrics:
   type: config_object

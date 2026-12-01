@@ -87,12 +87,14 @@ class EarlyWarningMonitor {
   public const DEFAULT_CHANNEL = 'CN2TD49HR';
 
   /**
-   * Default user group mentioned when a tripwire first trips: @staff.
+   * Default Slack ID mentioned when a tripwire first trips: JR.
    *
+   * Was @staff (S014AFFKAF4) until 2026-11-30: every tripwire is a developer
+   * item staff cannot act on, and staff asked for the pings to stop.
    * Override with makerspace_snapshot.settings:early_warning_mention_group
-   * (a Slack user group ID; '' for no mention).
+   * (a user ID U…/W… or a user group ID S…; '' for no mention).
    */
-  public const DEFAULT_MENTION_GROUP = 'S014AFFKAF4';
+  public const DEFAULT_MENTION_GROUP = 'U02DJKD4F';
 
   /**
    * The tripwires.
@@ -291,7 +293,12 @@ class EarlyWarningMonitor {
     // missing column; trips at 02:00 UTC, ~75 min in, vs 15 h until staff
     // reported it) and once falsely on 10-02 (3 logged-out bots in an hour).
     // Everyday CiviCRM noise ("session expired", bad event id) is not a
-    // database error and never counts.
+    // database error and never counts. Nor does a deadlock writing
+    // civicrm_cache (INSERT, INSERT IGNORE or UPDATE, by CiviCRM version):
+    // two requests filling the same cache entry at once, nothing broken.
+    // 2026-11-30 tripped and @staff-pinged on four of them. Replayed on live
+    // 10-19 → 11-30 with them excluded: 11-04 still 14 people, every other
+    // day 0–1.
     'civicrm_db_error_people_6h' => [
       'op' => 'above', 'value' => 2,
       'title' => 'People hitting a CiviCRM database error in the last 6 h',
@@ -409,7 +416,7 @@ class EarlyWarningMonitor {
     // A person is a uid, or the client address when logged out. The message
     // text is in the serialized variables ('%message').
     return [
-      'civicrm_db_error_people_6h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT IF(uid > 0, CONCAT('u', uid), CONCAT('ip', hostname))) FROM watchdog WHERE type = 'civicrm' AND timestamp >= UNIX_TIMESTAMP() - 6*3600 AND (variables LIKE '%Invalid Query%' OR variables LIKE '%DB Error%')"],
+      'civicrm_db_error_people_6h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT IF(uid > 0, CONCAT('u', uid), CONCAT('ip', hostname))) FROM watchdog WHERE type = 'civicrm' AND timestamp >= UNIX_TIMESTAMP() - 6*3600 AND (variables LIKE '%Invalid Query%' OR variables LIKE '%DB Error%') AND variables NOT REGEXP 'DB Error: deadlock (INSERT|INSERT IGNORE|UPDATE|DELETE|REPLACE)( INTO| FROM)? civicrm_cache '"],
     ];
   }
 
@@ -701,7 +708,11 @@ class EarlyWarningMonitor {
       $sections[] = '_Could not read: ' . implode(', ', $result['unreadable']) . '_';
     }
     $sections[] = '_Readings and history: `drush makerspace-snapshot:early-warning`_';
-    $mention = ($plan['new'] && $mentionGroup !== '') ? '<!subteam^' . $mentionGroup . '> ' : '';
+    $mention = '';
+    if ($plan['new'] && $mentionGroup !== '') {
+      // U…/W… is a person, S… a user group.
+      $mention = (preg_match('/^[UW]/', $mentionGroup) ? '<@' . $mentionGroup . '>' : '<!subteam^' . $mentionGroup . '>') . ' ';
+    }
     return $mention . ':rotating_light: *Website early warning — ' . $result['date'] . "*\n" . implode("\n\n", $sections);
   }
 
@@ -835,7 +846,7 @@ class EarlyWarningMonitor {
   }
 
   /**
-   * The user group to mention when a tripwire newly trips.
+   * The Slack user or user group to mention when a tripwire newly trips.
    */
   protected function mentionGroup(): string {
     $group = $this->configFactory->get('makerspace_snapshot.settings')->get('early_warning_mention_group');

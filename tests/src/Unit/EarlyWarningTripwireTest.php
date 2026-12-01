@@ -200,6 +200,10 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     $new = ['plan' => ['new' => ['door_events_24h'], 'repeat' => [], 'cleared' => [], 'state' => $state]] + $base;
     $this->assertStringStartsWith('<!subteam^S014AFFKAF4> ', EarlyWarningMonitor::formatMessage($new, 'S014AFFKAF4'));
     $this->assertStringNotContainsString('subteam', EarlyWarningMonitor::formatMessage($new, ''));
+    // A user ID mentions the person.
+    $this->assertStringStartsWith('<@U02DJKD4F> ', EarlyWarningMonitor::formatMessage($new, 'U02DJKD4F'));
+    // The default is a person, not @staff.
+    $this->assertStringStartsWith('U', EarlyWarningMonitor::DEFAULT_MENTION_GROUP);
 
     $repeat = ['plan' => ['new' => [], 'repeat' => ['door_events_24h'], 'cleared' => [], 'state' => $state]] + $base;
     $this->assertStringNotContainsString('subteam', EarlyWarningMonitor::formatMessage($repeat, 'S014AFFKAF4'));
