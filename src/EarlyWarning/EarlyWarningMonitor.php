@@ -182,6 +182,16 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'registrants get a list of every room and have to guess. Reserve the room on the event, or name it in the event location. Which events: Recent log messages of type event_access_unifi, or drush event-access:rooms.',
     ],
+    // 2026-11-24: a declined card left a $104 workshop seat Registered, with
+    // an active door code, and nobody knew until the person wrote in.
+    // makehaven_event_capacity now cancels such registrations when the
+    // payment turns Failed, so any upcoming one is the release not running.
+    'registered_with_failed_payment' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Upcoming class registrations holding a seat with only a failed payment',
+      'normal' => 'always 0',
+      'means' => 'someone whose card was declined still holds a seat and a door code. Check the registration in CiviCRM (Contributions: status Failed), then cancel it or record the payment. Recent log messages of type makehaven_event_capacity say why the automatic cancel did not run.',
+    ],
     // 2026-11-30: stained glass students typed their emailed door code and
     // were refused, then rang the bell. Passes moved on to a class's next
     // session had lost their PIN on the UniFi console (23 passes, three
@@ -489,6 +499,10 @@ class EarlyWarningMonitor {
       'mail_giveups_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'makerspace_mail_retry' AND message LIKE 'Giving up%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per event per day; 26 hours so a late cron run still counts.
       'events_without_room' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT variables) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'No room on file%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
+      // Counted registration on an event not yet started whose payments
+      // include a Failed one and none that took money. An additional
+      // participant is judged by the payments of whoever registered them.
+      'registered_with_failed_payment' => ['requires' => 'civicrm_participant_payment', 'sql' => "SELECT COUNT(DISTINCT p.id) FROM civicrm_participant p JOIN civicrm_participant_status_type st ON st.id = p.status_id AND st.is_counted = 1 JOIN civicrm_event e ON e.id = p.event_id AND e.start_date >= NOW() JOIN civicrm_participant_payment pp ON pp.participant_id = IFNULL(p.registered_by_id, p.id) JOIN civicrm_contribution c ON c.id = pp.contribution_id JOIN civicrm_option_value s ON s.value = c.contribution_status_id AND s.name = 'Failed' JOIN civicrm_option_group g ON g.id = s.option_group_id AND g.name = 'contribution_status' WHERE p.is_test = 0 AND NOT EXISTS (SELECT 1 FROM civicrm_participant_payment pp2 JOIN civicrm_contribution c2 ON c2.id = pp2.contribution_id JOIN civicrm_option_value s2 ON s2.value = c2.contribution_status_id AND s2.name IN ('Completed', 'Partially paid', 'Refunded', 'Pending refund') JOIN civicrm_option_group g2 ON g2.id = s2.option_group_id AND g2.name = 'contribution_status' WHERE pp2.participant_id = IFNULL(p.registered_by_id, p.id))"],
       'door_codes_missing_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'Door code missing on the console%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per member per day; 26 hours so a late cron run still
       // counts. Counted by member (the uid, which sits between "@uid" and
