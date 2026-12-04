@@ -34,6 +34,7 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     'events_without_room' => 0,
     'registered_with_failed_payment' => 0,
     'stripe_charge_recorded_twice' => 0,
+    'order_total_differs_from_lines' => 0,
     'door_codes_missing_24h' => 0,
     'lending_fee_blocked_over_7d' => 0,
     'zones_listing_gone_tools' => 0,
@@ -69,6 +70,9 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     $this->assertArrayHasKey('registered_with_failed_payment', EarlyWarningMonitor::evaluate(['registered_with_failed_payment' => 1.0] + self::NORMAL));
     $this->assertSame([], EarlyWarningMonitor::evaluate(['stripe_charge_recorded_twice' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('stripe_charge_recorded_twice', EarlyWarningMonitor::evaluate(['stripe_charge_recorded_twice' => 1.0] + self::NORMAL));
+    // Live 11-19..11-29: four discounted class orders saved at full price.
+    $this->assertSame([], EarlyWarningMonitor::evaluate(['order_total_differs_from_lines' => 0.0] + self::NORMAL));
+    $this->assertArrayHasKey('order_total_differs_from_lines', EarlyWarningMonitor::evaluate(['order_total_differs_from_lines' => 4.0] + self::NORMAL));
     // 2026-11-30: 23 class passes had lost their PIN on the console.
     $this->assertSame([], EarlyWarningMonitor::evaluate(['door_codes_missing_24h' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('door_codes_missing_24h', EarlyWarningMonitor::evaluate(['door_codes_missing_24h' => 1.0] + self::NORMAL));
