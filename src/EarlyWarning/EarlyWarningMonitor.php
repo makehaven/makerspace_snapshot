@@ -192,6 +192,18 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'someone whose card was declined still holds a seat and a door code. Check the registration in CiviCRM (Contributions: status Failed), then cancel it or record the payment. Recent log messages of type makehaven_event_capacity say why the automatic cancel did not run.',
     ],
+    // 2026-12-03: the Stripe extension's charge.captured webhook raced the
+    // checkout form and recorded ten payments twice (11-01..12-03), so
+    // CiviCRM showed those orders paid twice. charge.captured is now held for
+    // the scheduled job (patches/civicrm-stripe-delay-charge-captured.patch);
+    // a pair means the patch was lost in an extension update, or the job ran
+    // inside the few seconds the form was saving.
+    'stripe_charge_recorded_twice' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Stripe charges recorded as two payments on one order (last 3 days)',
+      'normal' => 'always 0',
+      'means' => 'CiviCRM shows an order paid twice for one card charge; revenue reports count it twice. Stripe charged once. Check that web/extensions/com.drastikbydesign.stripe/CRM/Stripe/Webhook.php still lists charge.captured as delayed, then cancel the extra payment (the one with the fee filled in) on the contribution.',
+    ],
     // 2026-11-30: stained glass students typed their emailed door code and
     // were refused, then rang the bell. Passes moved on to a class's next
     // session had lost their PIN on the UniFi console (23 passes, three
@@ -503,6 +515,9 @@ class EarlyWarningMonitor {
       // include a Failed one and none that took money. An additional
       // participant is judged by the payments of whoever registered them.
       'registered_with_failed_payment' => ['requires' => 'civicrm_participant_payment', 'sql' => "SELECT COUNT(DISTINCT p.id) FROM civicrm_participant p JOIN civicrm_participant_status_type st ON st.id = p.status_id AND st.is_counted = 1 JOIN civicrm_event e ON e.id = p.event_id AND e.start_date >= NOW() JOIN civicrm_participant_payment pp ON pp.participant_id = IFNULL(p.registered_by_id, p.id) JOIN civicrm_contribution c ON c.id = pp.contribution_id JOIN civicrm_option_value s ON s.value = c.contribution_status_id AND s.name = 'Failed' JOIN civicrm_option_group g ON g.id = s.option_group_id AND g.name = 'contribution_status' WHERE p.is_test = 0 AND NOT EXISTS (SELECT 1 FROM civicrm_participant_payment pp2 JOIN civicrm_contribution c2 ON c2.id = pp2.contribution_id JOIN civicrm_option_value s2 ON s2.value = c2.contribution_status_id AND s2.name IN ('Completed', 'Partially paid', 'Refunded', 'Pending refund') JOIN civicrm_option_group g2 ON g2.id = s2.option_group_id AND g2.name = 'contribution_status' WHERE pp2.participant_id = IFNULL(p.registered_by_id, p.id))"],
+      // Payments (not refunds) carrying the same Stripe charge id on the same
+      // contribution. trxn_date is the charge time for both rows.
+      'stripe_charge_recorded_twice' => ['requires' => 'civicrm_financial_trxn', 'sql' => "SELECT COUNT(*) FROM (SELECT eft.entity_id FROM civicrm_financial_trxn ft JOIN civicrm_entity_financial_trxn eft ON eft.financial_trxn_id = ft.id AND eft.entity_table = 'civicrm_contribution' WHERE ft.is_payment = 1 AND ft.total_amount > 0 AND LEFT(ft.trxn_id, 3) = 'ch_' AND ft.trxn_date >= NOW() - INTERVAL 3 DAY GROUP BY eft.entity_id, ft.trxn_id HAVING COUNT(*) > 1) d"],
       'door_codes_missing_24h' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(*) FROM watchdog WHERE type = 'event_access_unifi' AND message LIKE 'Door code missing on the console%' AND timestamp >= UNIX_TIMESTAMP() - 86400"],
       // One line per member per day; 26 hours so a late cron run still
       // counts. Counted by member (the uid, which sits between "@uid" and
