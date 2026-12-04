@@ -202,7 +202,7 @@ class EarlyWarningMonitor {
       'op' => 'above', 'value' => 0,
       'title' => 'Stripe charges recorded as two payments on one order (last 3 days)',
       'normal' => 'always 0',
-      'means' => 'CiviCRM shows an order paid twice for one card charge; revenue reports count it twice. Stripe charged once. Check that web/extensions/com.drastikbydesign.stripe/CRM/Stripe/Webhook.php still lists charge.captured as delayed, then cancel the form's copy (the payment with no order reference) on the contribution; the webhook's copy has the amount Stripe charged and its fee.',
+      'means' => 'CiviCRM shows an order paid twice for one card charge; revenue reports count it twice. Stripe charged once. Check that web/extensions/com.drastikbydesign.stripe/CRM/Stripe/Webhook.php still lists charge.captured as delayed, then cancel the copy the checkout form recorded (the payment with no order reference) on the contribution; the copy from the webhook has the amount Stripe charged and its fee.',
     ],
     // 2026-12-03: from the CiviCRM 6.20 upgrade (11-19) every discounted
     // class order was saved at full price over its discounted line items
