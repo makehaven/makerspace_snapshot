@@ -37,6 +37,7 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     'order_total_differs_from_lines' => 0,
     'door_codes_missing_24h' => 0,
     'lending_fee_blocked_over_7d' => 0,
+    'batteries_out_untracked' => 0,
     'zones_listing_gone_tools' => 0,
     'new_tools_without_zone_30d' => 0,
     'quiz_completions_7d' => 165,
@@ -79,6 +80,8 @@ class EarlyWarningTripwireTest extends UnitTestCase {
     // Live on 2026-11-30: five members blocked by a fee nothing was collecting.
     $this->assertSame([], EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('lending_fee_blocked_over_7d', EarlyWarningMonitor::evaluate(['lending_fee_blocked_over_7d' => 5.0] + self::NORMAL));
+    $this->assertSame([], EarlyWarningMonitor::evaluate(['batteries_out_untracked' => 0.0] + self::NORMAL));
+    $this->assertArrayHasKey('batteries_out_untracked', EarlyWarningMonitor::evaluate(['batteries_out_untracked' => 1.0] + self::NORMAL));
     // One zone link to a Gone tool, or one new tool no zone lists, is a trip.
     $this->assertSame([], EarlyWarningMonitor::evaluate(['zones_listing_gone_tools' => 0.0, 'new_tools_without_zone_30d' => 0.0] + self::NORMAL));
     $this->assertArrayHasKey('zones_listing_gone_tools', EarlyWarningMonitor::evaluate(['zones_listing_gone_tools' => 23.0] + self::NORMAL));
