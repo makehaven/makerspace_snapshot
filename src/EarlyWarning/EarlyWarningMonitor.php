@@ -238,6 +238,18 @@ class EarlyWarningMonitor {
       'normal' => 'always 0',
       'means' => 'the card charge is not collecting it (declined, no card, held, or the tool never came back) and the member cannot borrow. Library Console, Queued for Monday\'s Card Charge, shows who and why: release the hold, mark it paid, waive it, or ask for the tool back.',
     ],
+    // 2026-12-07: a library battery stayed "borrowed" against Bob McGonigle
+    // with no loan behind it (a fee refund on someone else's old return had
+    // closed his loan), and the return form had charged two members for
+    // batteries on the spot. A battery out with a member now always has an
+    // open tool loan, or a due date because they kept it after the tool came
+    // back; past that date cron charges it and marks it missing.
+    'batteries_out_untracked' => [
+      'op' => 'above', 'value' => 0,
+      'title' => 'Library batteries checked out with no open loan and no due date',
+      'normal' => 'always 0',
+      'means' => 'a battery is recorded as with a member but nothing will remind or charge them: its loan was closed some other way, or a kept battery passed its due date by a day and was not charged. /library/batteries, Borrowed: return the battery, or reopen the loan if the member still has the tool.',
+    ],
     // 2026-11-30: a zone page listed thirteen tools that had left years ago
     // ("Jig Saw (gone)"), while the replacement tools were never added to it.
     // Tool pages now hide Gone tools, so these two catch the zone lists
@@ -537,6 +549,9 @@ class EarlyWarningMonitor {
       // can change between two days' lines. No semicolon may appear in the
       // query text; Drupal refuses one.
       'lending_fee_blocked_over_7d' => ['requires' => 'watchdog', 'sql' => "SELECT COUNT(DISTINCT SUBSTRING_INDEX(SUBSTRING_INDEX(variables, '\"@uid\"', -1), '\"@amount\"', 1)) FROM watchdog WHERE type = 'lending_library' AND message LIKE 'Fee block over 7 days%' AND timestamp >= UNIX_TIMESTAMP() - 26*3600"],
+      // Borrowed batteries with no open withdraw/renew for that member and
+      // tool, unless kept with a due date that is not over a day past.
+      'batteries_out_untracked' => ['requires' => 'battery__field_battery_due', 'sql' => "SELECT COUNT(*) FROM battery__field_battery_status s JOIN battery__field_battery_borrower b ON b.entity_id = s.entity_id LEFT JOIN battery__field_battery_current_item ci ON ci.entity_id = s.entity_id LEFT JOIN battery__field_battery_due d ON d.entity_id = s.entity_id WHERE s.field_battery_status_value = 'borrowed' AND IFNULL(d.field_battery_due_value, 0) < UNIX_TIMESTAMP() - 86400 AND NOT EXISTS (SELECT 1 FROM library_transaction__field_library_item i JOIN library_transaction__field_library_borrower lb ON lb.entity_id = i.entity_id JOIN library_transaction__field_library_action a ON a.entity_id = i.entity_id LEFT JOIN library_transaction__field_library_closed c ON c.entity_id = i.entity_id WHERE i.field_library_item_target_id = ci.field_battery_current_item_target_id AND lb.field_library_borrower_target_id = b.field_battery_borrower_target_id AND a.field_library_action_value IN ('withdraw', 'renew') AND IFNULL(c.field_library_closed_value, 0) = 0)"],
       // A Gone tool (or an unpublished one) still in the Set of a live room or
       // zone; counted per link.
       'zones_listing_gone_tools' => ['sql' => "SELECT COUNT(*) FROM node__field_item_set s JOIN node_field_data p ON p.nid = s.entity_id AND p.status = 1 JOIN node__field_item_category pc ON pc.entity_id = p.nid AND pc.deleted = 0 JOIN taxonomy_term_field_data pct ON pct.tid = pc.field_item_category_target_id AND pct.vid = 'item_category' AND pct.name IN ('Zone','Room') LEFT JOIN node__field_item_status ps ON ps.entity_id = p.nid AND ps.deleted = 0 LEFT JOIN taxonomy_term_field_data pst ON pst.tid = ps.field_item_status_target_id JOIN node_field_data c ON c.nid = s.field_item_set_target_id LEFT JOIN node__field_item_status cs ON cs.entity_id = c.nid AND cs.deleted = 0 LEFT JOIN taxonomy_term_field_data cst ON cst.tid = cs.field_item_status_target_id WHERE s.deleted = 0 AND IFNULL(pst.name, '') <> 'Gone' AND (c.status = 0 OR cst.name = 'Gone')"],
